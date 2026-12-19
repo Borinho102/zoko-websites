@@ -5,6 +5,7 @@ ENV_FILE="${WEBISTES_ROOT}/.env"
 CERTBOT_WEBROOT="${CERTBOT_WEBROOT:-/var/www/certbot}"
 
 log() { printf '[webistes-nginx] %s\n' "$*"; }
+warn() { printf '[webistes-nginx] WARN: %s\n' "$*" >&2; }
 die() { printf '[webistes-nginx] ERROR: %s\n' "$*" >&2; exit 1; }
 
 require_root() {
@@ -13,8 +14,9 @@ require_root() {
 
 load_env() {
   [[ -f "${ENV_FILE}" ]] || die "Fichier .env manquant — lancer ./setup.sh d’abord"
-  # shellcheck disable=SC1091
-  set -a && source "${ENV_FILE}" && set +a
+  # shellcheck source=env.sh
+  source "${WEBISTES_ROOT}/scripts/lib/env.sh"
+  webistes_load_env_file "${ENV_FILE}" || die "Impossible de lire ${ENV_FILE}"
 }
 
 ensure_letsencrypt_nginx_tls_files() {

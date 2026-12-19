@@ -30,19 +30,37 @@ Le script crée `.env` (secrets DB générés), télécharge les images et déma
 
 Compléter l’assistant WordPress dans le navigateur (une fois par site).
 
-### Données sur le VPS
+### Fichier `.env` (important)
 
-Dans `.env` :
+- Chaque variable doit être **`CLE=valeur`** sur **une** ligne.
+- **Ne pas** écrire seulement `/var/lib/zoko/wordpress` sans le préfixe — sinon erreur `Is a directory` à l’ancienne, ou ligne ignorée avec un avertissement.
+- Les mots de passe vides (`CARGOHUB_DB_PASSWORD=`) sont **regénérés** au prochain `./setup.sh`.
+
+Exemple VPS :
 
 ```env
-WORDPRESS_DATA_ROOT=/var/lib/wise-eat/wordpress
+WORDPRESS_DATA_ROOT=/var/lib/zoko/wordpress
+CARGOHUB_DB_PASSWORD=…
+CARGOHUB_DB_ROOT_PASSWORD=…
+TRANS_HAUL_DB_PASSWORD=…
+TRANS_HAUL_DB_ROOT_PASSWORD=…
 ```
 
-Puis :
+### Données sur le VPS
 
 ```bash
-sudo mkdir -p /var/lib/wise-eat/wordpress
-sudo chown -R "$(id -un)":"$(id -gn)" /var/lib/wise-eat/wordpress
+sudo mkdir -p /var/lib/zoko/wordpress
+sudo chown -R "$(id -un)":"$(id -gn)" /var/lib/zoko/wordpress
+```
+
+Puis corriger `.env` → `WORDPRESS_DATA_ROOT=/var/lib/zoko/wordpress` et relancer `./setup.sh`.
+
+**Migration** si les données sont encore sous `./data` (premier démarrage) :
+
+```bash
+./setup.sh down
+sudo rsync -a ./data/ /var/lib/zoko/wordpress/
+# WORDPRESS_DATA_ROOT=/var/lib/zoko/wordpress dans .env
 ./setup.sh
 ```
 
@@ -56,6 +74,34 @@ Pour **chaque** domaine, chez le registrar :
 | A ou CNAME | `www` | même IP (ou CNAME vers `@`) |
 
 Attendre la propagation DNS avant Certbot.
+
+### Cloudflare (erreur Certbot 404 / IP `2606:4700:…`)
+
+Si les domaines passent par le **proxy Cloudflare** (nuage **orange**), Let’s Encrypt voit Cloudflare, pas votre VPS. Le défi HTTP `.well-known/acme-challenge` renvoie souvent **404**.
+
+**Procédure recommandée**
+
+1. Cloudflare → DNS → enregistrements `A` de `@` et `www` : passer en **DNS only** (nuage **gris**).
+2. Vérifier que l’IP pointe bien vers le VPS `wise-eat` (pas une autre origine).
+3. Attendre 2–5 minutes.
+4. Tester depuis le VPS :
+   ```bash
+   echo ok | sudo tee /var/www/certbot/.well-known/acme-challenge/ping-test
+   curl -sS "http://cargohubmotors.com/.well-known/acme-challenge/ping-test"
+   # doit afficher : ok
+   ```
+5. Tester **chaque** hôte (souvent `www` oublié sur le 2ᵉ domaine) :
+   ```bash
+   curl -sS http://transhaulmotors.com/.well-known/acme-challenge/ping-test
+   curl -sS http://www.transhaulmotors.com/.well-known/acme-challenge/ping-test
+   ```
+6. Relancer tout : `sudo STUNNEL_TLS_EMAIL=admin@example.com ./setup.sh nginx`  
+   Ou **un seul site** : `sudo STUNNEL_TLS_EMAIL=admin@example.com ./setup.sh cert transhaul`
+7. Après certificats obtenus, vous pouvez réactiver le proxy orange ; dans Cloudflare : SSL/TLS → **Full (strict)**.
+
+**Alternative** : certificat **Origin** Cloudflare + nginx (pas de Certbot webroot).
+
+nginx HTTP seul (sans Certbot) : `sudo ./setup.sh nginx --http-only`
 
 ## nginx + HTTPS (VPS)
 
@@ -130,7 +176,9 @@ Volumes fichiers : sauvegarder `${WORDPRESS_DATA_ROOT}/cargohub/html` et `.../tr
 | `CARGOHUB_DB_PASSWORD requis` | Lancer `./setup.sh` pour générer `.env` ou remplir les champs vides |
 | 502 derrière nginx | `curl -I http://127.0.0.1:8090` — conteneur up ? `docker compose logs cargohub-wp` |
 | Boucle redirect HTTPS | Vérifier `X-Forwarded-Proto` (templates nginx) ; dans WP, URL site = `https://domaine` |
-| Certbot échoue | DNS pas propagé ; port 80 ouvert ; `CERTBOT_WEBROOT` accessible |
+| `.env: Is a directory` | Remplacer par `WORDPRESS_DATA_ROOT=/var/lib/zoko/wordpress` (format `CLE=valeur`) |
+| Certbot 404 + IP Cloudflare | Proxy orange → DNS only (gris) puis relancer `./setup.sh nginx` |
+| Certbot échoue (autre) | DNS pas propagé ; port 80 ouvert ; `CERTBOT_WEBROOT=/var/www/certbot` servi par nginx |
 
 ## Structure du dépôt
 

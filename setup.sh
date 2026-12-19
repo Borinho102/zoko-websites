@@ -5,6 +5,8 @@ set -euo pipefail
 WEBISTES_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="${WEBISTES_ROOT}/.env"
 SCRIPTS_DIR="${WEBISTES_ROOT}/scripts"
+# shellcheck source=scripts/lib/env.sh
+source "${SCRIPTS_DIR}/lib/env.sh"
 
 log() { printf '[webistes] %s\n' "$*"; }
 warn() { printf '[webistes] WARN: %s\n' "$*" >&2; }
@@ -20,8 +22,13 @@ ensure_docker() {
   docker compose version >/dev/null 2>&1 || die "docker compose (plugin v2) requis"
 }
 
+load_dotenv() {
+  webistes_load_env_file "${ENV_FILE}" || die "Fichier .env introuvable — copier .env.example"
+}
+
 ensure_env_file() {
   if [[ -f "${ENV_FILE}" ]]; then
+    webistes_ensure_db_passwords_in_file "${ENV_FILE}"
     return 0
   fi
   [[ -f "${WEBISTES_ROOT}/.env.example" ]] || die ".env.example introuvable"
@@ -49,8 +56,7 @@ ensure_env_file() {
 }
 
 ensure_data_dirs() {
-  # shellcheck disable=SC1091
-  set -a && source "${ENV_FILE}" && set +a
+  load_dotenv
   local root="${WORDPRESS_DATA_ROOT:-./data}"
   # Chemin absolu VPS (/var/lib/…) vs relatif local (./data).
   if [[ "${root}" != /* ]]; then
@@ -84,8 +90,8 @@ cmd_up() {
   ensure_data_dirs
   cd "${WEBISTES_ROOT}"
 
-  set -a && source "${ENV_FILE}" && set +a
-  : "${CARGOHUB_DB_PASSWORD:?CARGOHUB_DB_PASSWORD manquant}"
+  load_dotenv
+  : "${CARGOHUB_DB_PASSWORD:?CARGOHUB_DB_PASSWORD manquant — voir ${ENV_FILE}}"
   : "${CARGOHUB_DB_ROOT_PASSWORD:?CARGOHUB_DB_ROOT_PASSWORD manquant}"
   : "${TRANS_HAUL_DB_PASSWORD:?TRANS_HAUL_DB_PASSWORD manquant}"
   : "${TRANS_HAUL_DB_ROOT_PASSWORD:?TRANS_HAUL_DB_ROOT_PASSWORD manquant}"
@@ -123,7 +129,13 @@ EOF
 
 cmd_nginx() {
   [[ -x "${SCRIPTS_DIR}/install-nginx-gateway.sh" ]] || die "Script nginx manquant"
-  exec bash "${SCRIPTS_DIR}/install-nginx-gateway.sh"
+  exec bash "${SCRIPTS_DIR}/install-nginx-gateway.sh" "${1:-}"
+}
+
+cmd_cert() {
+  [[ -f "${ENV_FILE}" ]] && webistes_normalize_env_file "${ENV_FILE}"
+  [[ -x "${SCRIPTS_DIR}/issue-cert-domain.sh" ]] || die "Script cert manquant"
+  exec bash "${SCRIPTS_DIR}/issue-cert-domain.sh" "${1:?Usage: ./setup.sh cert cargohub|transhaul}"
 }
 
 cmd_down() {
@@ -136,7 +148,9 @@ usage() {
 Usage: ./setup.sh [commande]
 
   (défaut)   Démarre Docker (génère .env si besoin)
-  nginx      Configure nginx reverse-proxy + Certbot (root, VPS)
+  nginx      Configure nginx + Certbot si STUNNEL_TLS_EMAIL (root, VPS)
+  nginx --http-only   nginx sans Certbot (proxy HTTP seulement)
+  cert cargohub|transhaul   Certbot + HTTPS pour un seul domaine (après fix DNS www)
   down       Arrête les conteneurs
   help       Cette aide
 
@@ -145,12 +159,16 @@ EOF
 
 main() {
   local cmd="${1:-up}"
+  local nginx_arg="${2:-}"
   case "${cmd}" in
     up|start|"")
       cmd_up
       ;;
     nginx|gateway)
-      cmd_nginx
+      cmd_nginx "${nginx_arg}"
+      ;;
+    cert)
+      cmd_cert "${nginx_arg}"
       ;;
     down|stop)
       cmd_down
@@ -165,4 +183,4 @@ main() {
 }
 
 # set -u : éviter "${@}" vide sur certaines versions bash.
-main "${1:-up}"
+main "${1:-up}" "${2:-}"
