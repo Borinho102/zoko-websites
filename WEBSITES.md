@@ -1,0 +1,149 @@
+# Sites WordPress — CargoHub & TransHaul
+
+Deux installations **WordPress** (`wordpress:latest`) isolées dans Docker :
+
+| Site | Domaine | Port local (127.0.0.1) |
+|------|---------|-------------------------|
+| CargoHub Motors | [cargohubmotors.com](https://cargohubmotors.com) | `8090` |
+| TransHaul Motors | [transhaulmotors.com](https://transhaulmotors.com) | `8091` |
+
+Chaque site a son propre réseau Docker, MariaDB et volumes (`db` + `html`).
+
+## Prérequis
+
+- Docker Engine + plugin **Docker Compose v2**
+- Mac : [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+- VPS : nginx + ports **80/443** ouverts (8090/8091 restent en localhost)
+
+## Démarrage rapide (Mac ou VPS)
+
+```bash
+cd /chemin/vers/webistes
+chmod +x setup.sh scripts/*.sh
+./setup.sh
+```
+
+Le script crée `.env` (secrets DB générés), télécharge les images et démarre les conteneurs.
+
+- CargoHub : http://127.0.0.1:8090  
+- TransHaul : http://127.0.0.1:8091  
+
+Compléter l’assistant WordPress dans le navigateur (une fois par site).
+
+### Données sur le VPS
+
+Dans `.env` :
+
+```env
+WORDPRESS_DATA_ROOT=/var/lib/wise-eat/wordpress
+```
+
+Puis :
+
+```bash
+sudo mkdir -p /var/lib/wise-eat/wordpress
+sudo chown -R "$(id -un)":"$(id -gn)" /var/lib/wise-eat/wordpress
+./setup.sh
+```
+
+## DNS (production)
+
+Pour **chaque** domaine, chez le registrar :
+
+| Type | Nom | Valeur |
+|------|-----|--------|
+| A | `@` | IP publique du VPS |
+| A ou CNAME | `www` | même IP (ou CNAME vers `@`) |
+
+Attendre la propagation DNS avant Certbot.
+
+## nginx + HTTPS (VPS)
+
+WordPress n’écoute que sur `127.0.0.1`. nginx termine TLS et proxy vers Docker.
+
+```bash
+cd /chemin/vers/webistes
+# Conteneurs déjà up : ./setup.sh
+sudo STUNNEL_TLS_EMAIL=you@example.com ./setup.sh nginx
+```
+
+Cela installe les vhosts dans `/etc/nginx/sites-available/`, demande un certificat Let’s Encrypt (`apex` + `www`) si besoin, et recharge nginx.
+
+Renouvellement : le hook `certbot renew` du serveur recharge en général nginx ; sinon relancer `./setup.sh nginx`.
+
+## Test des domaines en local (optionnel)
+
+```text
+127.0.0.1  cargohubmotors.com www.cargohubmotors.com
+127.0.0.1  transhaulmotors.com www.transhaulmotors.com
+```
+
+Sans nginx local, utiliser toujours les ports `8090` / `8091`.
+
+## Commandes utiles
+
+```bash
+# Arrêter
+./setup.sh down
+
+# État
+docker compose --env-file .env ps
+
+# Logs
+docker compose --env-file .env logs -f cargohub-wp transhaul-wp
+
+# Mise à jour images
+docker compose --env-file .env pull
+docker compose --env-file .env up -d
+```
+
+### Épingler une version WordPress (prod recommandé)
+
+Après une version stable, dans `.env` :
+
+```env
+WORDPRESS_IMAGE_TAG=6.7.2-apache
+```
+
+Puis `docker compose pull && docker compose up -d`.
+
+## Sauvegarde base de données
+
+```bash
+# CargoHub
+docker exec cargohub-motors-db mysqldump -u"${CARGOHUB_DB_USER}" -p"${CARGOHUB_DB_PASSWORD}" \
+  "${CARGOHUB_DB_NAME}" > backup-cargohub-$(date +%F).sql
+
+# TransHaul
+docker exec transhaul-motors-db mysqldump -u"${TRANS_HAUL_DB_USER}" -p"${TRANS_HAUL_DB_PASSWORD}" \
+  "${TRANS_HAUL_DB_NAME}" > backup-transhaul-$(date +%F).sql
+```
+
+(Lire les mots de passe dans `.env`.)
+
+Volumes fichiers : sauvegarder `${WORDPRESS_DATA_ROOT}/cargohub/html` et `.../transhaul/html`.
+
+## Dépannage
+
+| Symptôme | Piste |
+|----------|--------|
+| `CARGOHUB_DB_PASSWORD requis` | Lancer `./setup.sh` pour générer `.env` ou remplir les champs vides |
+| 502 derrière nginx | `curl -I http://127.0.0.1:8090` — conteneur up ? `docker compose logs cargohub-wp` |
+| Boucle redirect HTTPS | Vérifier `X-Forwarded-Proto` (templates nginx) ; dans WP, URL site = `https://domaine` |
+| Certbot échoue | DNS pas propagé ; port 80 ouvert ; `CERTBOT_WEBROOT` accessible |
+
+## Structure du dépôt
+
+```text
+webistes/
+  docker-compose.yml
+  .env.example          # modèle — .env ignoré par git
+  setup.sh
+  php-uploads.ini
+  nginx/*.conf.template
+  scripts/install-nginx-gateway.sh
+  scripts/enable-site-ssl.sh
+  data/                 # local (gitignored)
+```
+
+Déploiement VPS type : copier/rsync ce dossier vers `/opt/wise-eat/webistes` (ou autre) et exécuter les mêmes commandes.

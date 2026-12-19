@@ -1,0 +1,109 @@
+# Deux sites WordPress isolés — cargohubmotors.com + transhaulmotors.com
+# Usage : docker compose --env-file .env up -d
+
+x-wp-config-extra: &wp-config-extra |
+  if (isset($$_SERVER['HTTP_X_FORWARDED_PROTO']) && $$_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') {
+    $$_SERVER['HTTPS'] = 'on';
+  }
+
+services:
+  cargohub-db:
+    image: mariadb:${MARIADB_IMAGE_TAG:-11.4}
+    container_name: cargohub-motors-db
+    mem_limit: ${CARGOHUB_DB_MEM_LIMIT:-256m}
+    memswap_limit: ${CARGOHUB_DB_MEMSWAP_LIMIT:-384m}
+    # Charset UTF-8 pour WordPress (émojis, i18n).
+    command: --max-allowed-packet=64MB --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${CARGOHUB_DB_ROOT_PASSWORD:?CARGOHUB_DB_ROOT_PASSWORD requis}
+      MYSQL_DATABASE: ${CARGOHUB_DB_NAME:-wordpress}
+      MYSQL_USER: ${CARGOHUB_DB_USER:-wp_cargohub}
+      MYSQL_PASSWORD: ${CARGOHUB_DB_PASSWORD:?CARGOHUB_DB_PASSWORD requis}
+    volumes:
+      - ${WORDPRESS_DATA_ROOT:-./data}/cargohub/db:/var/lib/mysql
+    restart: unless-stopped
+    networks:
+      - cargohub-net
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  cargohub-wp:
+    image: wordpress:${WORDPRESS_IMAGE_TAG:-latest}
+    container_name: cargohub-motors-wp
+    mem_limit: ${CARGOHUB_WP_MEM_LIMIT:-512m}
+    memswap_limit: ${CARGOHUB_WP_MEMSWAP_LIMIT:-768m}
+    depends_on:
+      cargohub-db:
+        condition: service_healthy
+    environment:
+      WORDPRESS_DB_HOST: cargohub-db
+      WORDPRESS_DB_USER: ${CARGOHUB_DB_USER:-wp_cargohub}
+      WORDPRESS_DB_PASSWORD: ${CARGOHUB_DB_PASSWORD:?CARGOHUB_DB_PASSWORD requis}
+      WORDPRESS_DB_NAME: ${CARGOHUB_DB_NAME:-wordpress}
+      WORDPRESS_TABLE_PREFIX: wp_
+      WORDPRESS_CONFIG_EXTRA: *wp-config-extra
+    ports:
+      - "127.0.0.1:${CARGOHUB_HTTP_PORT:-8090}:80"
+    volumes:
+      - ${WORDPRESS_DATA_ROOT:-./data}/cargohub/html:/var/www/html
+      - ./php-uploads.ini:/usr/local/etc/php/conf.d/zzz-uploads.ini:ro
+    restart: unless-stopped
+    networks:
+      - cargohub-net
+
+  transhaul-db:
+    image: mariadb:${MARIADB_IMAGE_TAG:-11.4}
+    container_name: transhaul-motors-db
+    mem_limit: ${TRANS_HAUL_DB_MEM_LIMIT:-256m}
+    memswap_limit: ${TRANS_HAUL_DB_MEMSWAP_LIMIT:-384m}
+    command: --max-allowed-packet=64MB --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${TRANS_HAUL_DB_ROOT_PASSWORD:?TRANS_HAUL_DB_ROOT_PASSWORD requis}
+      MYSQL_DATABASE: ${TRANS_HAUL_DB_NAME:-wordpress}
+      MYSQL_USER: ${TRANS_HAUL_DB_USER:-wp_transhaul}
+      MYSQL_PASSWORD: ${TRANS_HAUL_DB_PASSWORD:?TRANS_HAUL_DB_PASSWORD requis}
+    volumes:
+      - ${WORDPRESS_DATA_ROOT:-./data}/transhaul/db:/var/lib/mysql
+    restart: unless-stopped
+    networks:
+      - transhaul-net
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  transhaul-wp:
+    image: wordpress:${WORDPRESS_IMAGE_TAG:-latest}
+    container_name: transhaul-motors-wp
+    mem_limit: ${TRANS_HAUL_WP_MEM_LIMIT:-512m}
+    memswap_limit: ${TRANS_HAUL_WP_MEMSWAP_LIMIT:-768m}
+    depends_on:
+      transhaul-db:
+        condition: service_healthy
+    environment:
+      WORDPRESS_DB_HOST: transhaul-db
+      WORDPRESS_DB_USER: ${TRANS_HAUL_DB_USER:-wp_transhaul}
+      WORDPRESS_DB_PASSWORD: ${TRANS_HAUL_DB_PASSWORD:?TRANS_HAUL_DB_PASSWORD requis}
+      WORDPRESS_DB_NAME: ${TRANS_HAUL_DB_NAME:-wordpress}
+      WORDPRESS_TABLE_PREFIX: wp_
+      WORDPRESS_CONFIG_EXTRA: *wp-config-extra
+    ports:
+      - "127.0.0.1:${TRANS_HAUL_HTTP_PORT:-8091}:80"
+    volumes:
+      - ${WORDPRESS_DATA_ROOT:-./data}/transhaul/html:/var/www/html
+      - ./php-uploads.ini:/usr/local/etc/php/conf.d/zzz-uploads.ini:ro
+    restart: unless-stopped
+    networks:
+      - transhaul-net
+
+networks:
+  cargohub-net:
+    name: cargohub-motors-net
+  transhaul-net:
+    name: transhaul-motors-net
