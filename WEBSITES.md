@@ -241,6 +241,16 @@ WooCommerce exige **tout** ceci avant d’activer **Continue** ([doc officielle]
 4. **MC côté Google** — onboarding Merchant Center (politique de retour, expédition) peut bloquer la synchro contact ; terminer les tâches dans [Merchant Center](https://merchants.google.com/).
 5. **Langue du site** — Settings → General : langue supportée par MC (FR/EN OK pour la plupart des marchés).
 
+**Diagnostic / réparation VPS** (bug `set_id` GLA, plugin ≥ 3.12.0) :
+
+```bash
+./scripts/gla-onboarding-repair.sh transhaul diagnose
+./scripts/update-google-for-woocommerce.sh transhaul
+./scripts/gla-onboarding-repair.sh transhaul repair
+```
+
+Recharger la page setup en **navigation privée**. Si `REPAIR_CANDIDATE` / `set_id` apparaît dans le diagnostic, la commande `repair` corrige l’état Options `gla_ads_account_state`.
+
 ## WooCommerce — notice « MCP Adapter 0.7.2 »
 
 WooCommerce exige le plugin **MCP Adapter** en **≥ 0.7.2** pour les abilities MCP. Si l’admin affiche *version 0.7.1 is active* :
