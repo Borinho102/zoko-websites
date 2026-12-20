@@ -177,6 +177,22 @@ Renouvellement : le hook `certbot renew` du serveur recharge en général nginx 
 
 Sans nginx local, utiliser toujours les ports `8090` / `8091`.
 
+## WooCommerce — notice « MCP Adapter 0.7.2 »
+
+WooCommerce exige le plugin **MCP Adapter** en **≥ 0.7.2** pour les abilities MCP. Si l’admin affiche *version 0.7.1 is active* :
+
+**Option A — interface** : Extensions → **MCP Adapter** → Mettre à jour (ou installer depuis [wordpress.org/plugins/mcp-adapter](https://wordpress.org/plugins/mcp-adapter/)).
+
+**Option B — script (Docker, même `.env` que `./setup.sh`)** :
+
+```bash
+chmod +x scripts/wp-cli-site.sh scripts/update-mcp-adapter.sh
+./scripts/update-mcp-adapter.sh transhaul
+# CargoHub si besoin : ./scripts/update-mcp-adapter.sh cargohub
+```
+
+Sur le VPS : exécuter depuis le dossier `webistes` après `docker compose` démarré.
+
 ## Commandes utiles
 
 ```bash
