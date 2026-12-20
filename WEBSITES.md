@@ -177,6 +177,26 @@ Renouvellement : le hook `certbot renew` du serveur recharge en général nginx 
 
 Sans nginx local, utiliser toujours les ports `8090` / `8091`.
 
+## Google Tag Manager (TransHaul)
+
+Conteneur **GTM-WTHKK84K** injecté via mu-plugin `mu-plugins/zoko-google-tag-manager.php` (snippet officiel head + body, pas de double `gtag.js`).
+
+Dans `.env` :
+
+```env
+TRANS_HAUL_GTM_ID=GTM-WTHKK84K
+```
+
+Puis :
+
+```bash
+docker compose --env-file .env up -d transhaul-wp
+# ou : ./scripts/install-transhaul-gtm.sh
+```
+
+Vérification : code source de https://transhaulmotors.com → `googletagmanager.com/gtm.js?id=GTM-WTHKK84K`.  
+Si MonsterInsights charge déjà GA4, configurer **un seul** flux (GTM **ou** MI) pour éviter le double comptage.
+
 ## MonsterInsights — Site Notes
 
 Pour annoter le trafic GA4 (changements infra, plugins, campagnes) :

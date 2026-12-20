@@ -6,6 +6,10 @@ x-wp-config-extra: &wp-config-extra |
     $$_SERVER['HTTPS'] = 'on';
   }
 
+# TransHaul : HTTPS + GTM (fichier monté — voir TRANS_HAUL_GTM_ID dans .env).
+x-transhaul-wp-config-extra: &transhaul-wp-config-extra |
+  require_once '/usr/local/etc/zoko/wp-config-extra-transhaul.php';
+
 services:
   cargohub-db:
     image: mariadb:${MARIADB_IMAGE_TAG:-11.4}
@@ -92,12 +96,16 @@ services:
       WORDPRESS_DB_PASSWORD: ${TRANS_HAUL_DB_PASSWORD:?TRANS_HAUL_DB_PASSWORD requis}
       WORDPRESS_DB_NAME: ${TRANS_HAUL_DB_NAME:-wordpress}
       WORDPRESS_TABLE_PREFIX: wp_
-      WORDPRESS_CONFIG_EXTRA: *wp-config-extra
+      WORDPRESS_CONFIG_EXTRA: *transhaul-wp-config-extra
+      # Passé à wp-config → ZOKO_GTM_CONTAINER_ID pour le mu-plugin GTM.
+      ZOKO_GTM_CONTAINER_ID: ${TRANS_HAUL_GTM_ID:-}
     ports:
       - "127.0.0.1:${TRANS_HAUL_HTTP_PORT:-8091}:80"
     volumes:
       - ${WORDPRESS_DATA_ROOT:-./data}/transhaul/html:/var/www/html
       - ./php-uploads.ini:/usr/local/etc/php/conf.d/zzz-uploads.ini:ro
+      - ./mu-plugins:/var/www/html/wp-content/mu-plugins:ro
+      - ./wordpress-config/transhaul-wp-config-extra.php:/usr/local/etc/zoko/wp-config-extra-transhaul.php:ro
     restart: unless-stopped
     networks:
       - transhaul-net
