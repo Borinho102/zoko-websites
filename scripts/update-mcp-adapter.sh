@@ -9,6 +9,11 @@ WP_CLI_URL="${WP_CLI_URL:-https://raw.githubusercontent.com/wp-cli/builds/gh-pag
 
 log() { printf '[mcp-adapter] %s\n' "$*"; }
 
+# Méthode ZIP (hôte) — recommandée si WP-CLI affiche « Killed » (OOM).
+if [[ "${1:-}" == "--zip" ]]; then
+  exec bash "${SCRIPT_DIR}/install-mcp-adapter-zip.sh" "${2:-transhaul}"
+fi
+
 # Secours si scripts pas à jour sur le VPS : WP-CLI directement dans le conteneur WordPress.
 run_wp_in_container_fallback() {
   local container="$1"

@@ -188,7 +188,10 @@ WooCommerce exige le plugin **MCP Adapter** en **≥ 0.7.2** pour les abilities 
 ```bash
 chmod +x scripts/wp-cli-site.sh scripts/update-mcp-adapter.sh
 ./scripts/update-mcp-adapter.sh transhaul
-# CargoHub si besoin : ./scripts/update-mcp-adapter.sh cargohub
+# Si WP-CLI est « Killed » (manque de RAM) :
+./scripts/install-mcp-adapter-zip.sh transhaul
+# ou : ./scripts/update-mcp-adapter.sh --zip transhaul
+# CargoHub si besoin : remplacer transhaul par cargohub
 ```
 
 Sur le VPS : exécuter depuis le dossier `webistes` (WP-CLI tourne **dans** `transhaul-motors-wp`, pas sur le chemin hôte seul).
