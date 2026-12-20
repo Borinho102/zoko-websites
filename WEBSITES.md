@@ -177,6 +177,12 @@ Renouvellement : le hook `certbot renew` du serveur recharge en général nginx 
 
 Sans nginx local, utiliser toujours les ports `8090` / `8091`.
 
+## Elementor — homepage hero
+
+Modèle section : `elementor-templates/transhaul-home-hero.json` (voir `elementor-templates/README.md`).
+
+MCP Elementor : activer le consentement **Angie** (`wp-admin/admin.php?page=angie-app`) si les outils renvoient une erreur de consentement.
+
 ## Google Tag Manager (TransHaul)
 
 Conteneur **GTM-WTHKK84K** injecté via mu-plugin `mu-plugins/zoko-google-tag-manager.php` (snippet officiel head + body, pas de double `gtag.js`).
