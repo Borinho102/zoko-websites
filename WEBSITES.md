@@ -63,6 +63,24 @@ sudo STUNNEL_TLS_EMAIL=you@transhaulmotors.com ./setup.sh cert admin
 
 Sans `PHPMYADMIN_BASIC_AUTH_PASSWORD`, phpMyAdmin reste accessible publiquement après TLS — à éviter en production.
 
+#### Cloudflare / nginx **502 Bad gateway** sur `admin.transhaulmotors.com`
+
+Souvent : **nginx + TLS + Basic Auth OK**, mais **aucun service** sur `127.0.0.1:8092` (conteneur `webistes-phpmyadmin` arrêté ou jamais démarré après ajout du service).
+
+Sur le VPS :
+
+```bash
+cd /opt/zoko/zoko-websites   # ou votre chemin webistes
+curl -sS -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8092/   # attendu : 200 (pas 000)
+docker compose --env-file .env ps phpmyadmin
+docker compose --env-file .env up -d phpmyadmin
+docker compose --env-file .env logs --tail=80 phpmyadmin
+```
+
+- **000 / connection refused** → `docker compose up -d` (les deux MariaDB doivent être healthy avant pma).
+- **401** dans le navigateur sans identifiants nginx → normal ; après login, si **502** → revenir à la ligne `curl` ci-dessus.
+- Vérifier `.env` : `PHPMYADMIN_PUBLIC_URL=https://admin.transhaulmotors.com/` puis `docker compose up -d phpmyadmin` pour `PMA_ABSOLUTE_URI`.
+
 ### Fichier `.env` (important)
 
 - Chaque variable doit être **`CLE=valeur`** sur **une** ligne.

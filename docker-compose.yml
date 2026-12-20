@@ -124,6 +124,13 @@ services:
       UPLOAD_LIMIT: 64M
     ports:
       - "127.0.0.1:${PHPMYADMIN_HTTP_PORT:-8092}:80"
+    # Healthcheck : nginx 502 si ce conteneur est arrêté alors que le vhost admin est actif.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1/ | grep -qi phpmyadmin"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 45s
     restart: unless-stopped
     networks:
       - cargohub-net
