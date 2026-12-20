@@ -249,7 +249,21 @@ WooCommerce exige **tout** ceci avant d’activer **Continue** ([doc officielle]
 ./scripts/gla-onboarding-repair.sh transhaul repair
 ```
 
-Recharger la page setup en **navigation privée**. Si `REPAIR_CANDIDATE` / `set_id` apparaît dans le diagnostic, la commande `repair` corrige l’état Options `gla_ads_account_state`.
+Recharger la page setup en **navigation privée**. La section **BLOQUEURS** du diagnostic indique la vraie cause (souvent **pas** `set_id`) :
+
+| Diagnostic | Action |
+|------------|--------|
+| `account_access` **-1** « reconnect Google » | Révoquer WooCommerce dans [apps Google](https://myaccount.google.com/permissions) → GLA **Disconnect** → reconnecter avec **toutes** les cases cochées |
+| Adresse `(vide)` | Remplir rue + ville + CP (CM) → **Mettre à jour l’adresse de la boutique** dans l’assistant |
+| `billing` / `link_merchant` / `conversion_action` à 0 | Ouvrir `gla_ads_billing_url` (affichée en fin de diagnose), accepter invitation Ads, recharger setup |
+
+Exemple adresse via WP-CLI (adapter les valeurs réelles) :
+
+```bash
+docker exec transhaul-motors-wp php /tmp/wp-cli.phar --path=/var/www/html --allow-root option update woocommerce_store_address "Votre rue"
+docker exec transhaul-motors-wp php /tmp/wp-cli.phar --path=/var/www/html --allow-root option update woocommerce_store_city "Douala"
+docker exec transhaul-motors-wp php /tmp/wp-cli.phar --path=/var/www/html --allow-root option update woocommerce_store_postcode "00000"
+```
 
 ## WooCommerce — notice « MCP Adapter 0.7.2 »
 

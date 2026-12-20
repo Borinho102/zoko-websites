@@ -64,17 +64,56 @@ foreach ( $jp_opts as $name ) {
 	$out( $name . ': ' . ( get_option( $name ) ? 'présent' : 'absent' ) );
 }
 
-// Analyse set_id (bug GOOWOO-288).
-$ads_state_raw = get_option( 'gla_ads_account_state', null );
-if ( null !== $ads_state_raw ) {
-	$ads_state = is_string( $ads_state_raw ) ? json_decode( $ads_state_raw, true ) : $ads_state_raw;
-	if ( is_array( $ads_state ) && isset( $ads_state['set_id'] ) ) {
-		$status = $ads_state['set_id']['status'] ?? null;
-		$out( '--- Ads step set_id status = ' . wp_json_encode( $status ) . ' ---' );
-		if ( '0' === (string) $status || 0 === $status || false === $status ) {
-			$out( 'REPAIR_CANDIDATE: set_id incomplet → lancer gla-onboarding-repair.sh' );
+// État setup Google Ads (bloque Continue si une étape est incomplète ou en erreur).
+$ads_state = get_option( 'gla_ads_account_state', null );
+if ( is_string( $ads_state ) ) {
+	$ads_state = maybe_unserialize( $ads_state );
+}
+$blockers = array();
+if ( is_array( $ads_state ) ) {
+	$out( '--- gla_ads_account_state (étapes) ---' );
+	foreach ( $ads_state as $step => $info ) {
+		if ( ! is_array( $info ) ) {
+			continue;
+		}
+		$st  = $info['status'] ?? null;
+		$msg = (string) ( $info['message'] ?? '' );
+		$out( sprintf( '  %s: status=%s %s', $step, wp_json_encode( $st ), $msg ? "({$msg})" : '' ) );
+		// status 1 = OK ; 0 = en attente ; -1 = erreur (ex. token Google révoqué).
+		if ( -1 === (int) $st || '-1' === (string) $st ) {
+			$blockers[] = "Ads « {$step} » en erreur : {$msg}";
+		} elseif ( 0 === (int) $st && in_array( $step, array( 'account_access', 'conversion_action', 'link_merchant', 'billing' ), true ) ) {
+			$blockers[] = "Ads « {$step} » pas terminé (status 0)";
 		}
 	}
+	if ( isset( $ads_state['set_id']['status'] ) && 0 === (int) $ads_state['set_id']['status'] ) {
+		$blockers[] = 'Bug set_id (GOOWOO-288) → ./scripts/gla-onboarding-repair.sh transhaul repair';
+	}
+}
+
+$street = (string) get_option( 'woocommerce_store_address', '' );
+$city   = (string) get_option( 'woocommerce_store_city', '' );
+$postcode = (string) get_option( 'woocommerce_store_postcode', '' );
+if ( '' === trim( $street ) || '' === trim( $city ) ) {
+	$blockers[] = 'Adresse boutique incomplète (WooCommerce → Réglages → Général)';
+}
+
+$billing_url = (string) get_option( 'gla_ads_billing_url', '' );
+if ( $billing_url && is_array( $ads_state ) && 0 === (int) ( $ads_state['billing']['status'] ?? 1 ) ) {
+	$blockers[] = 'Facturation Google Ads en attente — ouvrir gla_ads_billing_url (admin Google Ads)';
+}
+
+$out( '=== BLOQUEURS Continue (étape 1) ===' );
+if ( empty( $blockers ) ) {
+	$out( '(aucun détecté côté options — vérifier UI + recharger en navigation privée)' );
+} else {
+	foreach ( $blockers as $i => $line ) {
+		$out( ( $i + 1 ) . '. ' . $line );
+	}
+}
+if ( $billing_url ) {
+	$out( '--- gla_ads_billing_url ---' );
+	$out( $billing_url );
 }
 
 $out( '=== Fin diagnostic ===' );
