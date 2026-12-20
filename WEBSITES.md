@@ -189,7 +189,7 @@ chmod +x scripts/add-monsterinsights-site-notes.sh
 ./scripts/add-monsterinsights-site-notes.sh transhaul
 ```
 
-Prérequis : MonsterInsights **Pro+**, Site Notes activé, compte **Google Analytics** connecté. Éditer `scripts/monsterinsights-add-site-notes.php` pour d’autres événements.
+Prérequis : plugin **MonsterInsights** actif (Lite ou Plus) ; **GA connecté** pour voir les annotations dans les rapports. Le script crée des posts `monsterinsights_note` même sans `monsterinsights_add_site_note()` (licence Agency). Éditer `scripts/monsterinsights-add-site-notes.php` pour d’autres événements.
 
 ## WooCommerce — Google Listings & Ads (`/google/setup-mc`)
 
