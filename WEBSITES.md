@@ -217,6 +217,30 @@ Messages *There was an error loading Jetpack account info* / *target audience* :
 Si l’assistant reste bloqué après reconnexion : notez la réponse de  
 `https://transhaulmotors.com/wp-json/wc/gla/jetpack/connected` (onglet Réseau, filtre `gla`, en étant connecté admin).
 
+### Bouton **Continue** grisé à l’étape 1 (comptes déjà « connectés »)
+
+WooCommerce exige **tout** ceci avant d’activer **Continue** ([doc officielle](https://woocommerce.com/document/google-for-woocommerce/common-errors/#continue-button)) :
+
+| Exigence | Où vérifier |
+|----------|-------------|
+| **Merchant Center** connecté (ID visible) | Carte Google de l’étape 1 |
+| **Google Ads** connecté **et** lié à MC (invitation « claim » acceptée dans Google Ads si demandée) | Même carte ; recharger la page après liaison |
+| **WordPress.com** connecté (services Jetpack) | Marketing → Google → Réglages → Comptes, ou plugin Jetpack connecté |
+| **Adresse boutique complète** | WooCommerce → Réglages → Général → **Mettre à jour l’adresse de la boutique** (pas seulement Enregistrer) |
+| Permissions Google **toutes** cochées à la connexion OAuth | [Compte Google](https://myaccount.google.com/permissions) → WooCommerce → accès complet |
+
+**Correctifs fréquents**
+
+1. **Plugin ≥ 3.12.0** — bug connu : Continue restait désactivé après connexion simultanée des comptes. Sur le VPS :  
+   `./scripts/update-google-for-woocommerce.sh transhaul`
+2. **Reset propre** —  
+   `wp-admin/admin.php?page=connection-test-admin-page` → MC Disconnect → Disconnect Google ;  
+   Marketing → Google → Réglages → **Disconnect from all accounts** ;  
+   optionnel : révoquer WooCommerce dans les apps Google ; reconnecter **un compte à la fois**, attendre le vert, puis le suivant.
+3. **Logs** — WooCommerce → État → Journaux → source `google-for-woocommerce` (erreur adresse MC, JWT, Ads link).
+4. **MC côté Google** — onboarding Merchant Center (politique de retour, expédition) peut bloquer la synchro contact ; terminer les tâches dans [Merchant Center](https://merchants.google.com/).
+5. **Langue du site** — Settings → General : langue supportée par MC (FR/EN OK pour la plupart des marchés).
+
 ## WooCommerce — notice « MCP Adapter 0.7.2 »
 
 WooCommerce exige le plugin **MCP Adapter** en **≥ 0.7.2** pour les abilities MCP. Si l’admin affiche *version 0.7.1 is active* :
