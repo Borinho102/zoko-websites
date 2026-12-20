@@ -177,6 +177,20 @@ Renouvellement : le hook `certbot renew` du serveur recharge en général nginx 
 
 Sans nginx local, utiliser toujours les ports `8090` / `8091`.
 
+## MonsterInsights — Site Notes
+
+Pour annoter le trafic GA4 (changements infra, plugins, campagnes) :
+
+1. **Insights → Site Notes** → **Add Site Note** (interface), ou
+2. Script (notes infra TransHaul préremplies) :
+
+```bash
+chmod +x scripts/add-monsterinsights-site-notes.sh
+./scripts/add-monsterinsights-site-notes.sh transhaul
+```
+
+Prérequis : MonsterInsights **Pro+**, Site Notes activé, compte **Google Analytics** connecté. Éditer `scripts/monsterinsights-add-site-notes.php` pour d’autres événements.
+
 ## WooCommerce — Google Listings & Ads (`/google/setup-mc`)
 
 Messages *There was an error loading Jetpack account info* / *target audience* : la connexion **WordPress.com** (services Jetpack, **sans** forcément le plugin Jetpack) ou les appels **REST** vers Google échouent.
@@ -250,6 +264,10 @@ docker compose --env-file .env logs -f cargohub-wp transhaul-wp
 # Mise à jour images
 docker compose --env-file .env pull
 docker compose --env-file .env up -d
+
+# Limites mémoire TransHaul WP (défaut 2 Go) — après changement dans .env :
+# TRANS_HAUL_WP_MEM_LIMIT=2048m  TRANS_HAUL_WP_MEMSWAP_LIMIT=3072m
+docker compose --env-file .env up -d transhaul-wp
 ```
 
 ### Épingler une version WordPress (prod recommandé)

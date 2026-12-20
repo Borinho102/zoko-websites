@@ -81,8 +81,8 @@ services:
   transhaul-wp:
     image: wordpress:${WORDPRESS_IMAGE_TAG:-latest}
     container_name: transhaul-motors-wp
-    mem_limit: ${TRANS_HAUL_WP_MEM_LIMIT:-512m}
-    memswap_limit: ${TRANS_HAUL_WP_MEMSWAP_LIMIT:-768m}
+    mem_limit: ${TRANS_HAUL_WP_MEM_LIMIT:-2048m}
+    memswap_limit: ${TRANS_HAUL_WP_MEMSWAP_LIMIT:-3072m}
     depends_on:
       transhaul-db:
         condition: service_healthy
