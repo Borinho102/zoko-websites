@@ -6,6 +6,7 @@ Deux installations **WordPress** (`wordpress:latest`) isolées dans Docker :
 |------|---------|-------------------------|
 | CargoHub Motors | [cargohubmotors.com](https://cargohubmotors.com) | `8090` |
 | TransHaul Motors | [transhaulmotors.com](https://transhaulmotors.com) | `8091` |
+| phpMyAdmin (les deux MariaDB) | [admin.transhaulmotors.com](https://admin.transhaulmotors.com) | `8092` |
 
 Chaque site a son propre réseau Docker, MariaDB et volumes (`db` + `html`).
 
@@ -27,8 +28,40 @@ Le script crée `.env` (secrets DB générés), télécharge les images et déma
 
 - CargoHub : http://127.0.0.1:8090  
 - TransHaul : http://127.0.0.1:8091  
+- phpMyAdmin : http://127.0.0.1:8092  
 
 Compléter l’assistant WordPress dans le navigateur (une fois par site).
+
+### phpMyAdmin
+
+Conteneur `webistes-phpmyadmin` sur `127.0.0.1:8092` ; **public** via nginx : **https://admin.transhaulmotors.com**
+
+**DNS** : enregistrement `A` (ou `CNAME`) `admin.transhaulmotors.com` → IP du VPS. Si Cloudflare : **DNS only (gris)** le temps du certificat Let’s Encrypt.
+
+**VPS** (dans `.env`) :
+
+```env
+PHPMYADMIN_PUBLIC_URL=https://admin.transhaulmotors.com/
+PHPMYADMIN_BASIC_AUTH_USER=admin
+PHPMYADMIN_BASIC_AUTH_PASSWORD=<mot_de_passe_fort>
+```
+
+Puis :
+
+```bash
+./setup.sh          # recréer le conteneur pma avec PMA_ABSOLUTE_URI
+sudo STUNNEL_TLS_EMAIL=you@transhaulmotors.com ./setup.sh nginx
+# ou certificat seul :
+sudo STUNNEL_TLS_EMAIL=you@transhaulmotors.com ./setup.sh cert admin
+```
+
+1. Navigateur : https://admin.transhaulmotors.com (Basic Auth nginx si configuré)  
+2. **Server** : `CargoHub Motors` ou `TransHaul Motors`  
+3. **User** : `root` + `*_DB_ROOT_PASSWORD` ou `wp_*` + `*_DB_PASSWORD` (`.env`)
+
+**Local / sans DNS** : http://127.0.0.1:8092 ou tunnel SSH `ssh -L 8092:127.0.0.1:8092 root@wise-eat`.
+
+Sans `PHPMYADMIN_BASIC_AUTH_PASSWORD`, phpMyAdmin reste accessible publiquement après TLS — à éviter en production.
 
 ### Fichier `.env` (important)
 

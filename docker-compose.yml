@@ -102,6 +102,33 @@ services:
     networks:
       - transhaul-net
 
+  # phpMyAdmin — deux MariaDB ; écoute localhost (nginx → https://admin.transhaulmotors.com).
+  # PMA_ABSOLUTE_URI : cookies/redirects corrects derrière reverse-proxy TLS.
+  phpmyadmin:
+    image: phpmyadmin:${PHPMYADMIN_IMAGE_TAG:-latest}
+    container_name: webistes-phpmyadmin
+    mem_limit: ${PHPMYADMIN_MEM_LIMIT:-256m}
+    memswap_limit: ${PHPMYADMIN_MEMSWAP_LIMIT:-384m}
+    depends_on:
+      cargohub-db:
+        condition: service_healthy
+      transhaul-db:
+        condition: service_healthy
+    environment:
+      # Liste déroulante des hôtes Docker (réseaux isolés, un seul conteneur pma sur les deux).
+      PMA_HOSTS: cargohub-db,transhaul-db
+      PMA_VERBOSES: CargoHub Motors,TransHaul Motors
+      # Permet aussi de saisir un hôte manuellement si besoin (debug).
+      PMA_ARBITRARY: 1
+      PMA_ABSOLUTE_URI: ${PHPMYADMIN_PUBLIC_URL:-}
+      UPLOAD_LIMIT: 64M
+    ports:
+      - "127.0.0.1:${PHPMYADMIN_HTTP_PORT:-8092}:80"
+    restart: unless-stopped
+    networks:
+      - cargohub-net
+      - transhaul-net
+
 networks:
   cargohub-net:
     name: cargohub-motors-net

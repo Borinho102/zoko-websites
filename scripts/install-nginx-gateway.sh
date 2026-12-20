@@ -66,6 +66,13 @@ preflight_acme_http() {
   return 1
 }
 
+# Vhost dédié phpMyAdmin (pas de www — sous-domaine admin.*).
+render_phpmyadmin_admin_config() {
+  local domain="${PHPMYADMIN_ADMIN_HOST:-admin.transhaulmotors.com}"
+  local port="${PHPMYADMIN_HTTP_PORT:-8092}"
+  render_site_config "${domain}" "${port}"
+}
+
 render_site_config() {
   local domain="$1"
   local port="$2"
@@ -128,24 +135,47 @@ issue_cert_if_needed() {
   bash "${SCRIPT_DIR}/enable-site-ssl.sh" "${domain}" "${port}"
 }
 
+issue_cert_if_needed_phpmyadmin_admin() {
+  local domain="${PHPMYADMIN_ADMIN_HOST:-admin.transhaulmotors.com}"
+  if [[ -f "/etc/letsencrypt/live/${domain}/fullchain.pem" ]]; then
+    return 0
+  fi
+  [[ "${WEBISTES_SKIP_CERTBOT}" == "1" ]] && return 0
+  [[ -n "${STUNNEL_TLS_EMAIL}" ]] || return 0
+
+  log "Certbot pour ${domain} (phpMyAdmin)…"
+  bash "${SCRIPT_DIR}/issue-cert-phpmyadmin-admin.sh" || {
+    warn "Certificat admin phpMyAdmin non émis — DNS admin + ./setup.sh cert admin"
+    return 1
+  }
+}
+
+bash "${SCRIPT_DIR}/render-phpmyadmin-nginx-auth.sh"
+
 render_site_config "${CARGOHUB_DOMAIN:-cargohubmotors.com}" "${CARGOHUB_HTTP_PORT:-8090}"
 render_site_config "${TRANS_HAUL_DOMAIN:-transhaulmotors.com}" "${TRANS_HAUL_HTTP_PORT:-8091}"
+render_phpmyadmin_admin_config
 
 nginx -t
 systemctl reload nginx
 
 issue_cert_if_needed "${CARGOHUB_DOMAIN:-cargohubmotors.com}" "${CARGOHUB_HTTP_PORT:-8090}" || true
 issue_cert_if_needed "${TRANS_HAUL_DOMAIN:-transhaulmotors.com}" "${TRANS_HAUL_HTTP_PORT:-8091}" || true
+issue_cert_if_needed_phpmyadmin_admin || true
 
 nginx -t
 systemctl reload nginx
+
+PMA_HOST="${PHPMYADMIN_ADMIN_HOST:-admin.transhaulmotors.com}"
 
 cat <<EOF
 
 nginx configuré pour :
   https://${CARGOHUB_DOMAIN:-cargohubmotors.com}  → 127.0.0.1:${CARGOHUB_HTTP_PORT:-8090}
   https://${TRANS_HAUL_DOMAIN:-transhaulmotors.com} → 127.0.0.1:${TRANS_HAUL_HTTP_PORT:-8091}
+  https://${PMA_HOST} → 127.0.0.1:${PHPMYADMIN_HTTP_PORT:-8092} (phpMyAdmin)
 
 Sans certificat : définir STUNNEL_TLS_EMAIL et relancer ./setup.sh nginx
+phpMyAdmin public : DNS A ${PMA_HOST} → VPS, PHPMYADMIN_BASIC_AUTH_PASSWORD dans .env, PHPMYADMIN_PUBLIC_URL=https://${PMA_HOST}/
 
 EOF

@@ -96,7 +96,7 @@ cmd_up() {
   : "${TRANS_HAUL_DB_PASSWORD:?TRANS_HAUL_DB_PASSWORD manquant}"
   : "${TRANS_HAUL_DB_ROOT_PASSWORD:?TRANS_HAUL_DB_ROOT_PASSWORD manquant}"
 
-  log "Pull des images WordPress / MariaDB…"
+  log "Pull des images WordPress / MariaDB / phpMyAdmin…"
   docker compose --env-file "${ENV_FILE}" pull
   log "Démarrage des conteneurs…"
   docker compose --env-file "${ENV_FILE}" up -d
@@ -112,6 +112,7 @@ Stacks WordPress démarrées dans ${WEBISTES_ROOT}
 
   CargoHub  : http://127.0.0.1:${CARGOHUB_HTTP_PORT:-8090}  (domaine public : https://${CARGOHUB_DOMAIN:-cargohubmotors.com})
   TransHaul : http://127.0.0.1:${TRANS_HAUL_HTTP_PORT:-8091}  (domaine public : https://${TRANS_HAUL_DOMAIN:-transhaulmotors.com})
+  phpMyAdmin : http://127.0.0.1:${PHPMYADMIN_HTTP_PORT:-8092}  |  public : https://${PHPMYADMIN_ADMIN_HOST:-admin.transhaulmotors.com}
 
 Données : WORDPRESS_DATA_ROOT=${WORDPRESS_DATA_ROOT:-./data}
 Secrets : ${ENV_FILE}
@@ -134,8 +135,13 @@ cmd_nginx() {
 
 cmd_cert() {
   [[ -f "${ENV_FILE}" ]] && webistes_normalize_env_file "${ENV_FILE}"
+  local site="${1:?Usage: ./setup.sh cert cargohub|transhaul|admin}"
+  if [[ "${site}" == "admin" || "${site}" == "phpmyadmin" ]]; then
+    [[ -x "${SCRIPTS_DIR}/issue-cert-phpmyadmin-admin.sh" ]] || die "Script cert admin manquant"
+    exec bash "${SCRIPTS_DIR}/issue-cert-phpmyadmin-admin.sh"
+  fi
   [[ -x "${SCRIPTS_DIR}/issue-cert-domain.sh" ]] || die "Script cert manquant"
-  exec bash "${SCRIPTS_DIR}/issue-cert-domain.sh" "${1:?Usage: ./setup.sh cert cargohub|transhaul}"
+  exec bash "${SCRIPTS_DIR}/issue-cert-domain.sh" "${site}"
 }
 
 cmd_down() {
@@ -150,7 +156,7 @@ Usage: ./setup.sh [commande]
   (défaut)   Démarre Docker (génère .env si besoin)
   nginx      Configure nginx + Certbot si STUNNEL_TLS_EMAIL (root, VPS)
   nginx --http-only   nginx sans Certbot (proxy HTTP seulement)
-  cert cargohub|transhaul   Certbot + HTTPS pour un seul domaine (après fix DNS www)
+  cert cargohub|transhaul|admin   Certbot + HTTPS (admin = phpMyAdmin admin.transhaulmotors.com)
   down       Arrête les conteneurs
   help       Cette aide
 
