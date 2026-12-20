@@ -179,6 +179,22 @@ Volumes fichiers : sauvegarder `${WORDPRESS_DATA_ROOT}/cargohub/html` et `.../tr
 | `.env: Is a directory` | Remplacer par `WORDPRESS_DATA_ROOT=/var/lib/zoko/wordpress` (format `CLE=valeur`) |
 | Certbot 404 + IP Cloudflare | Proxy orange → DNS only (gris) puis relancer `./setup.sh nginx` |
 | Certbot échoue (autre) | DNS pas propagé ; port 80 ouvert ; `CERTBOT_WEBROOT=/var/www/certbot` servi par nginx |
+| IndexNow clé 404 | Déposer `{KEY}.txt` à la racine WP (voir ci‑dessous) |
+
+## IndexNow (Bing / Yandex)
+
+**All in One SEO Free** n’intègre pas IndexNow (réservé Pro). Deux options :
+
+1. **Plugin gratuit** [IndexNow Plugin](https://wordpress.org/plugins/indexnow/) (soumissions auto à la publication).
+2. **Fichier de clé** à la racine du site (obligatoire pour la clé fournie par Bing) :
+
+```bash
+cd /opt/zoko/zoko-websites
+INDEXNOW_KEY=<votre_cle_32_hex> INDEXNOW_SITE=transhaul ./scripts/install-indexnow-key.sh
+curl -sS "https://transhaulmotors.com/${INDEXNOW_KEY}.txt"   # doit afficher la clé
+```
+
+Ne pas committer la clé dans git : la passer en variable d’environnement ou via `.env` local (non versionné).
 
 ## Structure du dépôt
 
@@ -191,6 +207,7 @@ webistes/
   nginx/*.conf.template
   scripts/install-nginx-gateway.sh
   scripts/enable-site-ssl.sh
+  scripts/install-indexnow-key.sh
   data/                 # local (gitignored)
 ```
 
