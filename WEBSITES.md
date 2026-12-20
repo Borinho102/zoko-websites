@@ -177,6 +177,32 @@ Renouvellement : le hook `certbot renew` du serveur recharge en général nginx 
 
 Sans nginx local, utiliser toujours les ports `8090` / `8091`.
 
+## WooCommerce — Google Listings & Ads (`/google/setup-mc`)
+
+Messages *There was an error loading Jetpack account info* / *target audience* : la connexion **WordPress.com** (services Jetpack, **sans** forcément le plugin Jetpack) ou les appels **REST** vers Google échouent.
+
+### Checklist rapide
+
+1. **Boutique** — WooCommerce → Réglages → Général : adresse complète, pays, téléphone si demandé.
+2. **Connexions cassées** — en admin (connecté) ouvrir  
+   `wp-admin/admin.php?page=connection-test-admin-page`  
+   Déconnecter dans l’ordre : **Merchant Center** → **Compte Google** → **Jetpack** (si présent).
+3. **Reconnecter WordPress.com** — installer temporairement le plugin **Jetpack** → **Connecter** au même compte WordPress.com / Google que pour Merchant Center → reprendre **Marketing → Google** (assistant étape 1). Une fois GLA OK, Jetpack peut rester désactivé si vous n’en avez pas besoin ailleurs.
+4. **Réseau depuis le VPS** :
+
+```bash
+./scripts/diagnose-gla-connectivity.sh transhaulmotors.com
+```
+
+`wp-json` et `xmlrpc.php` ne doivent pas renvoyer **404** ou **000**.
+
+5. **Cloudflare** — ne pas bloquer `/wp-json/*` ; mode SSL **Full (strict)** ; désactiver temporairement Bot Fight / règles WAF sur `wp-admin` et `wp-json` pour tester.
+6. **Autoptimize / cache** — exclure `wp-json`, `wp-admin`, `woocommerce` du JS agrégé en admin (sinon écran wc-admin blanc ou snackbars d’erreur).
+7. **Heure serveur** — `timedatectl` : horloge correcte (JWT WordPress.com sinon invalides).
+
+Si l’assistant reste bloqué après reconnexion : notez la réponse de  
+`https://transhaulmotors.com/wp-json/wc/gla/jetpack/connected` (onglet Réseau, filtre `gla`, en étant connecté admin).
+
 ## WooCommerce — notice « MCP Adapter 0.7.2 »
 
 WooCommerce exige le plugin **MCP Adapter** en **≥ 0.7.2** pour les abilities MCP. Si l’admin affiche *version 0.7.1 is active* :
