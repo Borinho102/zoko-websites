@@ -12,6 +12,10 @@ webistes_normalize_env_file() {
       printf 'WORDPRESS_DATA_ROOT=%s\n' "${trimmed}"
       fixed=1
       printf '[webistes] .env : chemin seul converti en WORDPRESS_DATA_ROOT=%s\n' "${trimmed}" >&2
+    elif [[ "${trimmed}" =~ ^([A-Za-z_][A-Za-z0-9_]*)=[[:space:]]*(.*)$ ]]; then
+      # Fix: « CLE= /chemin » (espace après =) casse WORDPRESS_DATA_ROOT côté scripts hôte.
+      printf '%s=%s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+      fixed=1
     else
       printf '%s\n' "${line}"
     fi
@@ -44,6 +48,7 @@ webistes_load_env_file() {
     fi
     key="${line%%=*}"
     val="${line#*=}"
+    val="$(printf '%s' "${val}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
     export "${key}=${val}"
   done < "${file}"
   return 0

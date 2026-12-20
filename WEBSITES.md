@@ -191,7 +191,20 @@ chmod +x scripts/wp-cli-site.sh scripts/update-mcp-adapter.sh
 # CargoHub si besoin : ./scripts/update-mcp-adapter.sh cargohub
 ```
 
-Sur le VPS : exécuter depuis le dossier `webistes` après `docker compose` démarré.
+Sur le VPS : exécuter depuis le dossier `webistes` (WP-CLI tourne **dans** `transhaul-motors-wp`, pas sur le chemin hôte seul).
+
+Si erreur *not a WordPress installation* :
+
+1. Corriger `.env` (pas d’espace après `=`) : `WORDPRESS_DATA_ROOT=/var/lib/zoko/wordpress`
+2. Le log doit afficher `transhaul-motors-wp` — sinon `git pull` n’a pas les scripts ; copier depuis le Mac ou commande directe :
+
+```bash
+docker exec -i transhaul-motors-wp bash -s -- plugin install mcp-adapter --activate <<'EOS'
+set -e
+[ -f /tmp/wp-cli.phar ] || curl -fsSL -o /tmp/wp-cli.phar https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
+php /tmp/wp-cli.phar --path=/var/www/html --allow-root "$@"
+EOS
+```
 
 ## Commandes utiles
 
